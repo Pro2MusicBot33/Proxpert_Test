@@ -1,0 +1,117 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Day 01: GK Special</title><style>body{font-family:Segoe UI,sans-serif;background:#f4f6f9;margin:0;padding:12px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.box{max-width:700px;margin:0 auto 12px;background:#fff;padding:16px;border-radius:10px;box-shadow:0 2px 10px #0001}.c{text-align:center}.top{position:sticky;top:0;display:flex;justify-content:space-between;background:#1a73e8;color:#fff;padding:12px;border-radius:8px;max-width:708px;margin:0 auto 10px}.q{border-bottom:1px solid #eee;padding:8px 0;white-space:pre-line}.opt{display:block;padding:10px;margin:6px 0;background:#f8f9fa;border:1px solid #ddd;border-radius:6px;white-space:normal}input[type=text]{box-sizing:border-box;width:100%;padding:12px;font-size:16px;-webkit-user-select:text;user-select:text}.btn{width:100%;padding:12px;margin-top:10px;border:0;border-radius:6px;background:#28a745;color:#fff;font-size:16px;font-weight:bold}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ddd;padding:7px;text-align:center}.me{background:#fff3cd;font-weight:bold}body.blur #app{filter:blur(12px)}@media print{.np,.top,.q{display:none!important}}</style></head><body><div id="app"><p>लोड हो रहा है...</p></div><script>(function quizApp(blob) {
+  const raw = atob(blob);
+  const C = JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, (c, i) => c.charCodeAt(0) ^ (37 + i % 91))));
+  const app = document.getElementById('app');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const start = new Date(C.start).getTime(), end = new Date(C.end).getTime();
+  const KEY = 'quiz_' + C.id;
+  let offset = 0, state = null, ticker;
+  try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  const now = () => Date.now() + offset;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+  ['copy','cut','contextmenu','selectstart','dragstart'].forEach(ev =>
+    document.addEventListener(ev, e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }));
+  document.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (k === 'f12' || ((e.ctrlKey || e.metaKey) && ['c','x','a','s','u','p','i','j'].includes(k))) e.preventDefault();
+  });
+  document.addEventListener('visibilitychange', () => document.body.classList.toggle('blur', document.hidden));
+
+  function message(h, p) {
+    clearInterval(ticker);
+    app.innerHTML = '<div class="box c"><h2>' + h + '</h2><p>' + p + '</p></div>';
+  }
+  const closed = () => message('यह टेस्ट बंद हो चुका है', 'निर्धारित समय समाप्त हो गया है।');
+
+  function home() {
+    if (now() > end) return closed();
+    if (state && state.done) return result(false);
+    if (now() < start) {
+      message('टेस्ट अभी शुरू नहीं हुआ', 'शुरू होगा: ' + new Date(start).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'}));
+      ticker = setInterval(() => { if (now() >= start) { clearInterval(ticker); home(); } }, 1000);
+      return;
+    }
+    if (state) return quiz();
+    app.innerHTML = '<div class="box"><h2>' + esc(C.title) + '</h2><p>प्रश्न: ' + C.qs.length + ' | समय: ' + C.dur +
+      ' मिनट | सही: +' + C.pos + ' | गलत: -' + C.neg + '</p><input type="text" id="nm" maxlength="40" placeholder="अपना पूरा नाम लिखें"><button class="btn" id="go">टेस्ट शुरू करें</button></div>';
+    document.getElementById('go').onclick = () => {
+      const name = document.getElementById('nm').value.trim();
+      if (!name) return alert('कृपया अपना नाम दर्ज करें!');
+      if (now() > end) return closed();
+      state = {name, began: now(), ans: {}, done: false};
+      save(); quiz();
+    };
+  }
+
+  function quiz() {
+    const stop = Math.min(state.began + C.dur * 60000, end);
+    app.innerHTML = '<div class="top"><span>' + esc(C.title) + '</span><b id="t"></b></div><div class="box">' +
+      C.qs.map((x, i) => '<div class="q"><p><b>Q' + (i + 1) + '. ' + esc(x.q) + '</b></p>' +
+        x.o.map((o, j) => '<label class="opt"><input type="radio" name="q' + i + '" value="' + j + '"' +
+          (state.ans[i] === j ? ' checked' : '') + '> ' + esc(o) + '</label>').join('') + '</div>').join('') +
+      '<button class="btn" id="sub">Submit करें</button></div>';
+    app.querySelectorAll('input[type=radio]').forEach(r => r.onchange = () => {
+      state.ans[r.name.slice(1)] = Number(r.value); save();
+    });
+    const submit = () => { clearInterval(ticker); state.done = true; save(); result(true); };
+    document.getElementById('sub').onclick = () => { if (confirm('टेस्ट Submit करें?')) submit(); };
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((stop - now()) / 1000));
+      document.getElementById('t').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      if (!left) submit();
+    };
+    clearInterval(ticker); ticker = setInterval(tick, 500); tick();
+  }
+
+  function result() {
+    let c = 0, w = 0;
+    const review = C.qs.map((x, i) => {
+      const u = state.ans[i];
+      if (u === x.a) c++; else if (u !== undefined) w++;
+      return '<div class="q"><p><b>Q' + (i + 1) + '. ' + esc(x.q) + '</b></p><p>आपका उत्तर: ' +
+        (u === undefined ? 'नहीं दिया' : esc(x.o[u]) + (u === x.a ? ' ✅' : ' ❌')) +
+        '<br>सही उत्तर: <b>' + esc(x.o[x.a]) + '</b></p>' + (x.e ? '<p>' + esc(x.e) + '</p>' : '') + '</div>';
+    }).join('');
+    const score = Math.round((c * C.pos - w * C.neg) * 100) / 100;
+    app.innerHTML = '<div class="box" id="print"><h2 class="c">रिज़ल्ट कार्ड</h2><p class="c">' + esc(C.title) + '<br>नाम: <b>' +
+      esc(state.name) + '</b> | स्कोर: <b>' + score + '</b> (सही: ' + c + ', गलत: ' + w + ')</p><div id="rank"></div></div>' +
+      '<div class="box np"><button class="btn" id="pr">रिज़ल्ट प्रिंट / PDF</button>' +
+      (C.key ? '<h3>Answer Key</h3>' + review : '') + '</div>';
+    document.getElementById('pr').onclick = () => window.print();
+    if (C.url) send({testId: C.id, name: state.name, score, correct: c, wrong: w});
+  }
+
+  async function send(row) {
+    const box = document.getElementById('rank');
+    box.textContent = 'रैंक लोड हो रही है...';
+    try {
+      if (!state.sent) {
+        const r = await fetch(C.url, {method: 'POST', body: JSON.stringify(row)});
+        if (!r.ok) throw 0;
+        state.sent = true; save();
+      }
+      const data = await (await fetch(C.url + '?testId=' + encodeURIComponent(C.id))).json();
+      box.innerHTML = '<table><tr><th>Rank</th><th>नाम</th><th>सही</th><th>गलत</th><th>स्कोर</th></tr>' +
+        data.map((d, i) => '<tr' + (d.name === row.name && d.score === row.score ? ' class="me"' : '') + '><td>' + (i + 1) +
+          '</td><td>' + esc(d.name) + '</td><td>' + esc(d.correct) + '</td><td>' + esc(d.wrong) + '</td><td>' + esc(d.score) + '</td></tr>').join('') + '</table>';
+    } catch (e) {
+      box.innerHTML = 'रैंक लोड नहीं हुई। <button class="btn" id="re">फिर कोशिश करें</button>';
+      document.getElementById('re').onclick = () => send(row);
+    }
+  }
+
+  setInterval(() => { if (now() > end && !(state && !state.done) && !document.getElementById('print')) closed(); }, 5000);
+
+  (async () => {
+    if (C.url) {
+      try {
+        const ctl = new AbortController();
+        setTimeout(() => ctl.abort(), 6000);
+        const d = await (await fetch(C.url + '?action=time', {signal: ctl.signal})).json();
+        if (d.now) offset = d.now - Date.now();
+      } catch (e) {}
+    }
+    home();
+  })();
+})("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");</script></body></html>
